@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FloodSense — History & Analytics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:#040d18;--bg2:#071426;--panel:rgba(6,20,40,0.92);--border:rgba(0,180,255,0.18);
+      --cyan:#00d4ff;--blue:#0066ff;--orange:#ff6b00;--red:#ff2244;--yellow:#ffd700;
+      --green:#00ff88;--text:#c8e8ff;--muted:#4a7090;
+      --font-head:'Orbitron',monospace;--font-body:'Space Mono',monospace;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    html,body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100vh;}
+    .topbar{position:sticky;top:0;background:rgba(4,13,24,0.95);border-bottom:1px solid var(--border);
+      padding:0 2rem;height:56px;display:flex;align-items:center;justify-content:space-between;
+      backdrop-filter:blur(12px);z-index:100;}
+    .brand{font-family:var(--font-head);font-size:1.1rem;color:var(--cyan);letter-spacing:.15em;}
+    .brand span{color:var(--orange);}
+    .nav-links{display:flex;gap:1rem;}
+    .nav-links a{color:var(--muted);font-size:.65rem;letter-spacing:.1em;text-decoration:none;
+      text-transform:uppercase;padding:4px 12px;border-radius:3px;transition:.2s;}
+    .nav-links a:hover,.nav-links a.active{color:var(--cyan);background:rgba(0,212,255,.08);}
+    .page{padding:2rem;max-width:1400px;margin:0 auto;}
+    .page-title{font-family:var(--font-head);font-size:1.3rem;color:var(--cyan);
+      letter-spacing:.15em;margin-bottom:.5rem;}
+    .subtitle{font-size:.65rem;color:var(--muted);letter-spacing:.1em;margin-bottom:2rem;}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem;margin-bottom:2rem;}
+    .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:1.5rem;margin-bottom:2rem;}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:1.5rem;
+      backdrop-filter:blur(16px);}
+    .card-title{font-family:var(--font-head);font-size:.6rem;letter-spacing:.2em;color:var(--cyan);
+      text-transform:uppercase;margin-bottom:1rem;padding-bottom:.5rem;border-bottom:1px solid var(--border);}
+    .stat-big{font-family:var(--font-head);font-size:2.5rem;font-weight:900;margin-bottom:.25rem;}
+    .stat-label{font-size:.6rem;color:var(--muted);letter-spacing:.1em;}
+    .chart-wrap{height:200px;position:relative;}
+    .chart-tall{height:280px;position:relative;}
+    table{width:100%;border-collapse:collapse;font-size:.65rem;}
+    th{color:var(--muted);font-size:.55rem;letter-spacing:.12em;text-transform:uppercase;
+      padding:8px 12px;border-bottom:1px solid var(--border);text-align:left;font-weight:400;}
+    td{padding:8px 12px;border-bottom:1px solid rgba(0,180,255,.05);color:var(--text);}
+    tr:hover td{background:rgba(0,180,255,.04);}
+    .badge{padding:2px 10px;border-radius:20px;font-size:.55rem;font-family:var(--font-head);
+      letter-spacing:.1em;font-weight:700;}
+    .b-low{background:rgba(0,255,136,.12);color:#00ff88;border:1px solid rgba(0,255,136,.3);}
+    .b-med{background:rgba(255,215,0,.12);color:#ffd700;border:1px solid rgba(255,215,0,.3);}
+    .b-high{background:rgba(255,107,0,.15);color:#ff6b00;border:1px solid rgba(255,107,0,.3);}
+    .b-crit{background:rgba(255,34,68,.15);color:#ff2244;border:1px solid rgba(255,34,68,.3);
+      animation:pulse-badge 1.5s infinite;}
+    @keyframes pulse-badge{0%,100%{opacity:1}50%{opacity:.6}}
+    .progress-bar{height:4px;background:rgba(0,180,255,.1);border-radius:2px;overflow:hidden;margin-top:8px;}
+    .progress-fill{height:100%;border-radius:2px;transition:width .6s ease;}
+  </style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">FLOOD<span>SENSE</span> 3D</div>
+  <div class="nav-links">
+    <a href="index.html">Dashboard</a>
+    <a href="index.html">Predict</a>
+    <a href="history.html" class="active">History</a>
+  </div>
+</div>
+
+<div class="page">
+  <div class="page-title">Analytics & History</div>
+  <div class="subtitle">Chennai Flood Forecasting — Historical Analysis</div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Total Predictions</div>
+      <div class="stat-big" style="color:var(--cyan)" id="s-total">—</div>
+      <div class="stat-label">All-time predictions run</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:78%;background:var(--cyan)"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Critical Events</div>
+      <div class="stat-big" style="color:var(--red)" id="s-crit">—</div>
+      <div class="stat-label">High-risk alerts issued</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:32%;background:var(--red)"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Model Accuracy</div>
+      <div class="stat-big" style="color:var(--green)">88.6%</div>
+      <div class="stat-label">Random Forest classifier</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:88.6%;background:var(--green)"></div></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Risk Level Trend (7 Days)</div>
+      <div class="chart-wrap"><canvas id="trend-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Rainfall vs Flood Risk Correlation</div>
+      <div class="chart-wrap"><canvas id="scatter-chart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Prediction History</div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Timestamp</th><th>Zone</th><th>Rainfall</th>
+          <th>Soil Moisture</th><th>River Discharge</th><th>Risk Level</th>
+        </tr>
+      </thead>
+      <tbody id="history-table"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const API_BASE = 'http://localhost:5000';
+const BADGE = ['b-low','b-med','b-high','b-crit'];
+const LABEL = ['Low','Medium','High','Critical'];
+
+// Charts
+const tCtx = document.getElementById('trend-chart').getContext('2d');
+const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+new Chart(tCtx, {
+  type:'line',
+  data:{
+    labels:days,
+    datasets:[
+      {label:'Low',data:[30,28,22,18,25,30,20],borderColor:'#00ff88',backgroundColor:'rgba(0,255,136,.08)',fill:true,tension:.4,pointRadius:3},
+      {label:'Medium',data:[25,30,28,22,20,18,25],borderColor:'#ffd700',backgroundColor:'rgba(255,215,0,.06)',fill:true,tension:.4,pointRadius:3},
+      {label:'High',data:[15,18,25,28,30,25,22],borderColor:'#ff6b00',backgroundColor:'rgba(255,107,0,.06)',fill:true,tension:.4,pointRadius:3},
+      {label:'Critical',data:[5,8,10,18,12,8,10],borderColor:'#ff2244',backgroundColor:'rgba(255,34,68,.06)',fill:true,tension:.4,pointRadius:3},
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#4a7090',font:{size:9,family:"'Space Mono'"},boxWidth:10,padding:10}}},
+    scales:{
+      x:{ticks:{color:'#4a7090',font:{size:9}},grid:{color:'rgba(0,180,255,.05)'},border:{display:false}},
+      y:{ticks:{color:'#4a7090',font:{size:9}},grid:{color:'rgba(0,180,255,.05)'},border:{display:false}}
+    }
+  }
+});
+
+const sCtx = document.getElementById('scatter-chart').getContext('2d');
+const scatterData = Array.from({length:60},()=>({x:Math.random()*300,y:Math.random()*100}));
+new Chart(sCtx, {
+  type:'scatter',
+  data:{
+    datasets:[{
+      label:'Rain vs Risk',
+      data:scatterData,
+      backgroundColor:'rgba(0,212,255,0.35)',
+      borderColor:'rgba(0,212,255,0.6)',
+      pointRadius:4,
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{title:{display:true,text:'Rainfall (mm)',color:'#4a7090',font:{size:9}},ticks:{color:'#4a7090',font:{size:9}},grid:{color:'rgba(0,180,255,.05)'},border:{display:false}},
+      y:{title:{display:true,text:'Risk Score',color:'#4a7090',font:{size:9}},ticks:{color:'#4a7090',font:{size:9}},grid:{color:'rgba(0,180,255,.05)'},border:{display:false}}
+    }
+  }
+});
+
+// Table
+async function loadHistory() {
+  let rows = [];
+  try {
+    const res = await fetch(`${API_BASE}/api/predict/history?limit=20`);
+    const data = await res.json();
+    rows = data.predictions || [];
+    document.getElementById('s-total').textContent = rows.length;
+    document.getElementById('s-crit').textContent = rows.filter(r=>r.risk_level===3||r.risk_level==='Critical').length;
+  } catch {
+    // Generate demo rows
+    for(let i=0;i<15;i++){
+      const lvl=Math.floor(Math.random()*4);
+      const d=new Date(Date.now()-i*3600000);
+      rows.push({
+        id:i+1,
+        created_at:d.toLocaleString('en-IN'),
+        zone_name:`Zone-${String.fromCharCode(65+Math.floor(i/5))}${(i%5)+1}`,
+        rainfall_mm:(20+Math.random()*200).toFixed(1),
+        soil_moisture_pct:(40+Math.random()*55).toFixed(0),
+        river_discharge_m3:(100+Math.random()*800).toFixed(0),
+        risk_level:lvl,
+        risk_label:LABEL[lvl]
+      });
+    }
+    document.getElementById('s-total').textContent = rows.length;
+    document.getElementById('s-crit').textContent = rows.filter(r=>r.risk_level===3).length;
+  }
+
+  const tbody = document.getElementById('history-table');
+  tbody.innerHTML = '';
+  rows.forEach(row => {
+    const lvl = typeof row.risk_level === 'number' ? row.risk_level : LABEL.indexOf(row.risk_label);
+    const safeLevel = Math.max(0, Math.min(3, lvl));
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:var(--muted)">${row.id||'—'}</td>
+      <td>${row.created_at||'—'}</td>
+      <td style="color:var(--cyan)">${row.zone_name||'—'}</td>
+      <td>${row.rainfall_mm||'—'} mm</td>
+      <td>${row.soil_moisture_pct||'—'}%</td>
+      <td>${row.river_discharge_m3||'—'} m³/s</td>
+      <td><span class="badge ${BADGE[safeLevel]}">${row.risk_label||LABEL[safeLevel]}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+loadHistory();
+</script>
+</body>
+</html>

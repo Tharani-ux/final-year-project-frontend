@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FloodSense 3D — Chennai Real 3D Terrain</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css' rel='stylesheet'/>
+  <style>
+    :root {
+      --bg:#040d18;--panel:rgba(4,13,28,0.92);--border:rgba(0,180,255,0.18);
+      --cyan:#00d4ff;--orange:#ff6b00;--red:#ff2244;--yellow:#ffd700;--green:#00ff88;
+      --text:#c8e8ff;--muted:#4a7090;
+      --fh:'Orbitron',monospace;--fb:'Space Mono',monospace;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--text);font-family:var(--fb);}
+
+    #loader{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;transition:opacity .9s;}
+    #loader.out{opacity:0;pointer-events:none;}
+    .ld-logo{font-family:var(--fh);font-size:2.6rem;color:var(--cyan);letter-spacing:.2em;margin-bottom:.2rem;}
+    .ld-logo span{color:var(--orange);}
+    .ld-sub{font-size:.56rem;color:var(--muted);letter-spacing:.22em;margin-bottom:2.2rem;}
+    .ld-bar-wrap{width:320px;height:3px;background:rgba(0,212,255,.08);border-radius:2px;overflow:hidden;}
+    .ld-bar{height:100%;background:linear-gradient(90deg,#0044ff,#00d4ff);width:0%;transition:width .4s ease;}
+    .ld-msg{margin-top:1rem;font-size:.58rem;color:var(--muted);letter-spacing:.12em;}
+    .ld-hint{margin-top:.4rem;font-size:.48rem;color:rgba(74,112,144,.45);letter-spacing:.1em;}
+
+    #map{position:fixed;inset:0;z-index:1;}
+
+    .topbar{position:fixed;top:0;left:0;right:0;height:50px;
+      background:rgba(2,8,18,0.88);border-bottom:1px solid var(--border);
+      display:flex;align-items:center;justify-content:space-between;
+      padding:0 1.2rem;z-index:500;backdrop-filter:blur(20px);}
+    .brand{font-family:var(--fh);font-size:.9rem;color:var(--cyan);letter-spacing:.15em;cursor:pointer;
+      display:flex;align-items:center;gap:.6rem;}
+    .brand span{color:var(--orange);}
+    .brand-badge{font-size:.36rem;color:var(--muted);letter-spacing:.15em;border:1px solid var(--border);
+      padding:2px 6px;border-radius:3px;}
+    .nav{display:flex;gap:.3rem;}
+    .nb{background:none;border:1px solid transparent;color:var(--muted);font-family:var(--fb);font-size:.55rem;
+      letter-spacing:.1em;cursor:pointer;padding:4px 10px;border-radius:3px;text-transform:uppercase;transition:.2s;}
+    .nb:hover,.nb.on{color:var(--cyan);border-color:rgba(0,212,255,.25);background:rgba(0,212,255,.07);}
+    .tr-r{display:flex;align-items:center;gap:.7rem;}
+    .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 7px var(--green);animation:blink 2s infinite;}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+    .live-tag{font-size:.5rem;color:var(--green);letter-spacing:.15em;}
+    #clock{font-family:var(--fh);font-size:.58rem;color:var(--muted);}
+
+    .lp{position:fixed;left:.7rem;top:58px;bottom:5.2rem;width:236px;z-index:200;
+      display:flex;flex-direction:column;gap:.5rem;overflow-y:auto;overflow-x:hidden;}
+    .rp{position:fixed;right:.7rem;top:58px;bottom:5.2rem;width:254px;z-index:200;
+      display:flex;flex-direction:column;gap:.5rem;overflow-y:auto;}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:7px;
+      padding:.8rem;backdrop-filter:blur(22px);flex-shrink:0;}
+    .ct{font-family:var(--fh);font-size:.49rem;letter-spacing:.2em;color:var(--cyan);
+      text-transform:uppercase;margin-bottom:.55rem;padding-bottom:.32rem;border-bottom:1px solid var(--border);
+      display:flex;align-items:center;justify-content:space-between;}
+
+    .gw{display:flex;flex-direction:column;align-items:center;gap:.38rem;padding:.05rem 0;}
+    .gsub{font-size:.48rem;color:var(--muted);letter-spacing:.1em;}
+    .rbadge{padding:3px 12px;border-radius:20px;font-family:var(--fh);font-size:.53rem;font-weight:700;letter-spacing:.12em;}
+    .r0{color:var(--green);background:rgba(0,255,136,.1);border:1px solid rgba(0,255,136,.3);}
+    .r1{color:var(--yellow);background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.3);}
+    .r2{color:var(--orange);background:rgba(255,107,0,.12);border:1px solid rgba(255,107,0,.3);}
+    .r3{color:var(--red);background:rgba(255,34,68,.12);border:1px solid rgba(255,34,68,.3);animation:blink 1.4s infinite;}
+
+    .mr{display:flex;justify-content:space-between;align-items:center;padding:2px 0;border-bottom:1px solid rgba(0,180,255,.04);}
+    .mr:last-child{border:none;}
+    .mk{font-size:.52rem;color:var(--muted);}
+    .mv{font-size:.6rem;color:var(--cyan);font-family:var(--fh);}
+
+    .fc{display:flex;flex-direction:column;gap:7px;}
+    .fc-row{display:flex;align-items:center;gap:6px;}
+    .fc-lbl{font-size:.48rem;color:var(--muted);min-width:76px;letter-spacing:.04em;}
+    .fc-val{font-size:.54rem;color:var(--cyan);font-family:var(--fh);min-width:38px;text-align:right;}
+    input[type=range]{flex:1;accent-color:var(--cyan);height:3px;cursor:pointer;}
+
+    .pb{width:100%;padding:6px;background:linear-gradient(135deg,rgba(0,80,255,.2),rgba(0,212,255,.1));
+      border:1px solid rgba(0,212,255,.35);color:var(--cyan);font-family:var(--fh);font-size:.53rem;
+      letter-spacing:.11em;border-radius:4px;cursor:pointer;text-transform:uppercase;transition:.2s;}
+    .pb:hover{background:rgba(0,212,255,.2);}
+    .pb:disabled{opacity:.35;cursor:not-allowed;}
+    .pb.red{background:rgba(255,34,68,.1);border-color:rgba(255,34,68,.3);color:var(--red);}
+    .pb.warn{background:rgba(255,107,0,.1);border-color:rgba(255,107,0,.3);color:var(--orange);}
+    .pb.warn.on{background:rgba(255,107,0,.22);border-color:var(--orange);}
+
+    .pf{display:flex;flex-direction:column;gap:4px;}
+    .fr{display:flex;gap:4px;}
+    .ff{flex:1;}
+    .ff label{font-size:.44rem;color:var(--muted);display:block;margin-bottom:2px;}
+    .ff input{width:100%;background:rgba(0,180,255,.04);border:1px solid var(--border);
+      color:var(--text);font-family:var(--fb);font-size:.54rem;padding:3px 5px;border-radius:3px;outline:none;transition:.2s;}
+    .ff input:focus{border-color:var(--cyan);}
+    .pr{display:none;margin-top:4px;padding:5px;border-radius:3px;text-align:center;
+      font-family:var(--fh);font-size:.56rem;letter-spacing:.1em;}
+
+    .as{max-height:115px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;}
+    .ai{padding:3px 6px;border-radius:3px;font-size:.5rem;line-height:1.6;border-left:2px solid;animation:sli .3s;}
+    @keyframes sli{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:none}}
+    .ai-i{border-color:var(--cyan);background:rgba(0,212,255,.06);color:var(--cyan);}
+    .ai-w{border-color:var(--orange);background:rgba(255,107,0,.06);color:var(--orange);}
+    .ai-c{border-color:var(--red);background:rgba(255,34,68,.08);color:var(--red);}
+
+    .leg{display:flex;gap:.45rem;flex-wrap:wrap;}
+    .li{display:flex;align-items:center;gap:4px;font-size:.5rem;color:var(--muted);}
+    .ld{width:8px;height:8px;border-radius:2px;}
+
+    .vrow{display:flex;gap:3px;margin-bottom:5px;}
+    .vb{flex:1;padding:3px;background:rgba(0,180,255,.05);border:1px solid var(--border);
+      color:var(--muted);font-family:var(--fb);font-size:.44rem;border-radius:3px;cursor:pointer;
+      text-align:center;transition:.2s;text-transform:uppercase;}
+    .vb.on{background:rgba(0,212,255,.12);border-color:var(--cyan);color:var(--cyan);}
+
+    .zgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;}
+    .zc{aspect-ratio:1;border-radius:2px;cursor:pointer;transition:.15s;font-size:.26rem;
+      color:rgba(255,255,255,.25);font-family:var(--fh);display:flex;align-items:center;justify-content:center;}
+    .zc:hover{transform:scale(1.45);z-index:5;position:relative;}
+    .zc.z0{background:rgba(0,255,136,.18);border:1px solid rgba(0,255,136,.28);}
+    .zc.z1{background:rgba(255,215,0,.18);border:1px solid rgba(255,215,0,.28);}
+    .zc.z2{background:rgba(255,107,0,.22);border:1px solid rgba(255,107,0,.38);}
+    .zc.z3{background:rgba(255,34,68,.22);border:1px solid rgba(255,34,68,.38);animation:blink 1.5s infinite;}
+    .zc.sel{outline:2px solid rgba(255,255,255,.8);outline-offset:1px;}
+
+    .ch{height:66px;position:relative;}
+
+    .strow{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(0,180,255,.04);}
+    .strow:last-child{border:none;}
+
+    .bot{position:fixed;bottom:.7rem;left:248px;right:266px;z-index:200;display:flex;gap:.5rem;}
+    .bc{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:7px;
+      padding:.65rem;backdrop-filter:blur(22px);}
+
+    .map-ctrl{position:fixed;bottom:.7rem;left:50%;transform:translateX(-50%);z-index:400;
+      display:flex;align-items:center;gap:.5rem;background:rgba(2,8,18,.92);
+      border:1px solid var(--border);border-radius:40px;padding:.38rem 1.1rem;
+      backdrop-filter:blur(22px);white-space:nowrap;}
+    .cb{background:none;border:1px solid var(--border);color:var(--cyan);font-family:var(--fb);
+      font-size:.5rem;letter-spacing:.08em;padding:4px 10px;border-radius:20px;cursor:pointer;
+      text-transform:uppercase;transition:.2s;}
+    .cb:hover{background:rgba(0,212,255,.1);border-color:var(--cyan);}
+    .cb.on{background:rgba(255,107,0,.15);border-color:var(--orange);color:var(--orange);}
+    .sep{width:1px;height:16px;background:var(--border);}
+    .sl-w{display:flex;align-items:center;gap:.35rem;}
+    .sl-l{font-size:.46rem;color:var(--muted);}
+
+    #tip{position:fixed;background:rgba(2,8,20,.97);border:1px solid var(--border);border-radius:5px;
+      padding:6px 10px;font-size:.52rem;color:var(--text);pointer-events:none;z-index:600;
+      display:none;line-height:1.9;backdrop-filter:blur(14px);}
+
+    ::-webkit-scrollbar{width:2px;}
+    ::-webkit-scrollbar-thumb{background:var(--border);}
+    .maplibregl-ctrl-bottom-right{bottom:3.5rem!important;right:.7rem!important;}
+    .maplibregl-ctrl-bottom-left{display:none!important;}
+  </style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="ld-logo">FLOOD<span>SENSE</span></div>
+  <div class="ld-sub">REAL 3D TERRAIN · CHENNAI · SATELLITE · ML FLOOD MODEL</div>
+  <div class="ld-bar-wrap"><div class="ld-bar" id="lbar"></div></div>
+  <div class="ld-msg" id="lmsg">Initializing 3D terrain engine...</div>
+  <div class="ld-hint">MapLibre GL 4.7 · ESRI World Imagery · Mapbox Terrain-DEM v1</div>
+</div>
+
+<div id="map"></div>
+<div id="tip"></div>
+
+<div class="topbar">
+  <div class="brand" onclick="location.reload()">
+    FLOOD<span>SENSE</span> 3D
+    <span class="brand-badge">CHENNAI</span>
+  </div>
+  <div class="nav">
+    <button class="nb on">Dashboard</button>
+    <button class="nb" onclick="document.getElementById('predict-card').scrollIntoView()">Predict</button>
+    <button class="nb" onclick="location.href='history.html'">History</button>
+  </div>
+  <div class="tr-r">
+    <div class="dot"></div>
+    <div class="live-tag">LIVE</div>
+    <div id="clock">--:--:--</div>
+  </div>
+</div>
+
+<!-- LEFT PANEL -->
+<div class="lp">
+  <div class="card">
+    <div class="ct">Risk Index <span>🌊</span></div>
+    <div class="gw">
+      <svg viewBox="0 0 110 110" style="width:96px;height:96px">
+        <circle cx="55" cy="55" r="42" fill="none" stroke="rgba(0,180,255,0.08)" stroke-width="9"/>
+        <circle id="g-arc" cx="55" cy="55" r="42" fill="none" stroke="#ff6b00" stroke-width="9"
+          stroke-linecap="round" stroke-dasharray="263.9" stroke-dashoffset="92"
+          transform="rotate(-90 55 55)" style="transition:stroke-dashoffset .8s,stroke .5s"/>
+        <text id="g-num" x="55" y="62" text-anchor="middle"
+          style="fill:#ff6b00;font-family:'Orbitron',monospace;font-size:17px;font-weight:900">65%</text>
+      </svg>
+      <div class="gsub">FLOOD RISK SCORE</div>
+      <div class="rbadge r2" id="rbadge">HIGH RISK</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ct">3D View Mode</div>
+    <div class="vrow">
+      <button class="vb on" id="vb-sat" onclick="setStyle('sat')">🛰 Sat</button>
+      <button class="vb" id="vb-hybrid" onclick="setStyle('hybrid')">🗺 Hybrid</button>
+      <button class="vb" id="vb-topo" onclick="setStyle('topo')">⛰ Topo</button>
+    </div>
+    <div class="leg">
+      <div class="li"><div class="ld" style="background:#00ff88"></div>Low</div>
+      <div class="li"><div class="ld" style="background:#ffd700"></div>Medium</div>
+      <div class="li"><div class="ld" style="background:#ff6b00"></div>High</div>
+      <div class="li"><div class="ld" style="background:#ff2244"></div>Critical</div>
+      <div class="li"><div class="ld" style="background:rgba(0,80,255,.7)"></div>Flooded</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ct">Live Weather</div>
+    <div class="mr"><span class="mk">Rainfall</span><span class="mv" id="m-rain">-- mm</span></div>
+    <div class="mr"><span class="mk">Soil Moisture</span><span class="mv" id="m-soil">-- %</span></div>
+    <div class="mr"><span class="mk">River Discharge</span><span class="mv" id="m-river">-- m³/s</span></div>
+    <div class="mr"><span class="mk">Humidity</span><span class="mv" id="m-humid">-- %</span></div>
+    <div class="mr"><span class="mk">Wind Speed</span><span class="mv" id="m-wind">-- km/h</span></div>
+    <div class="mr"><span class="mk">Temperature</span><span class="mv" id="m-temp">-- °C</span></div>
+  </div>
+
+  <div class="card">
+    <div class="ct">Alert Stream</div>
+    <div class="as" id="alerts"></div>
+  </div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="rp">
+  <div class="card">
+    <div class="ct">Flood Controls <span>🎛</span></div>
+    <div class="fc">
+      <div class="fc-row">
+        <span class="fc-lbl">Water Level</span>
+        <input type="range" id="sl-level" min="0" max="10" step="0.05" value="0"
+          oninput="manualFlood(+this.value)">
+        <span class="fc-val" id="vl-level">0.0m</span>
+      </div>
+      <div class="fc-row">
+        <span class="fc-lbl">Rise Speed</span>
+        <input type="range" id="sl-speed" min="0.1" max="8" step="0.1" value="1"
+          oninput="simSpeed=+this.value;$('vl-speed').textContent=simSpeed.toFixed(1)+'x'">
+        <span class="fc-val" id="vl-speed">1.0x</span>
+      </div>
+      <div class="fc-row">
+        <span class="fc-lbl">Rain mm/hr</span>
+        <input type="range" id="sl-rain" min="0" max="300" step="5" value="0"
+          oninput="onRainChange(+this.value)">
+        <span class="fc-val" id="vl-rain">0</span>
+      </div>
+      <div class="fc-row">
+        <span class="fc-lbl">ML Force</span>
+        <input type="range" id="sl-ml" min="0" max="3" step="1" value="0"
+          oninput="onMLForce(+this.value)">
+        <span class="fc-val" id="vl-ml" style="color:var(--green)">LOW</span>
+      </div>
+      <div style="display:flex;gap:4px;margin-top:2px">
+        <button class="pb warn" id="simbtn" onclick="toggleSim()" style="flex:1">▶ START SIM</button>
+        <button class="pb red" onclick="resetSim()" style="flex:0 0 68px">⟳ RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="predict-card">
+    <div class="ct">ML Prediction</div>
+    <div class="pf">
+      <div class="fr">
+        <div class="ff"><label>Rainfall mm</label><input id="p-rain" type="number" value="120"></div>
+        <div class="ff"><label>Soil Moist %</label><input id="p-soil" type="number" value="85"></div>
+      </div>
+      <div class="fr">
+        <div class="ff"><label>Elevation m</label><input id="p-elev" type="number" value="5"></div>
+        <div class="ff"><label>River m³/s</label><input id="p-river" type="number" value="600"></div>
+      </div>
+      <div class="fr">
+        <div class="ff"><label>Humidity %</label><input id="p-humid" type="number" value="90"></div>
+        <div class="ff"><label>Prev 24h Rain</label><input id="p-prev" type="number" value="80"></div>
+      </div>
+      <button class="pb" id="pbtn" onclick="runPred()" style="margin-top:3px">▶ RUN PREDICTION</button>
+      <div class="pr" id="pres"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ct">Rainfall 24h</div>
+    <div class="ch"><canvas id="rc"></canvas></div>
+  </div>
+</div>
+
+<!-- BOTTOM -->
+<div class="bot">
+  <div class="bc" style="max-width:255px">
+    <div class="ct" style="margin-bottom:.38rem;font-size:.46rem">Chennai 10×10 Zone Grid</div>
+    <div class="zgrid" id="zgrid"></div>
+  </div>
+  <div class="bc">
+    <div class="ct" style="margin-bottom:.38rem;font-size:.46rem">Distribution</div>
+    <div style="height:60px;position:relative"><canvas id="dc"></canvas></div>
+  </div>
+  <div class="bc" style="max-width:172px">
+    <div class="ct" style="margin-bottom:.38rem;font-size:.46rem">Statistics</div>
+    <div class="strow"><span class="mk">Zones</span><span class="mv">100</span></div>
+    <div class="strow"><span class="mk">Critical</span><span class="mv" style="color:var(--red)" id="s-crit">--</span></div>
+    <div class="strow"><span class="mk">High</span><span class="mv" style="color:var(--orange)" id="s-high">--</span></div>
+    <div class="strow"><span class="mk">Medium</span><span class="mv" style="color:var(--yellow)" id="s-med">--</span></div>
+    <div class="strow"><span class="mk">Safe</span><span class="mv" style="color:var(--green)" id="s-low">--</span></div>
+  </div>
+</div>
+
+<!-- BOTTOM MAP CONTROLS -->
+<div class="map-ctrl">
+  <button class="cb" id="simbtn2" onclick="toggleSim()">▶ SIM</button>
+  <div class="sep"></div>
+  <div class="sl-w">
+    <span class="sl-l">Tilt</span>
+    <input type="range" min="0" max="85" value="52" style="width:50px;accent-color:var(--cyan)"
+      oninput="map&&map.setPitch(+this.value)">
+  </div>
+  <div class="sl-w">
+    <span class="sl-l">Zoom</span>
+    <input type="range" min="8" max="17" step="0.5" value="11" style="width:50px;accent-color:var(--cyan)"
+      oninput="map&&map.setZoom(+this.value)">
+  </div>
+  <div class="sep"></div>
+  <button class="cb" onclick="flyTo(80.2707,13.0827,11,52,-15)">⌂ Home</button>
+  <button class="cb" onclick="flyTo(80.2565,13.0012,15,72,35)">Adyar</button>
+  <button class="cb" onclick="flyTo(80.2209,12.9784,15,72,-25)">Velachery</button>
+  <button class="cb" onclick="flyTo(80.2153,12.9296,14,68,10)">Pallikaranai</button>
+  <button class="cb" onclick="flyTo(80.2878,13.0808,15,70,0)">Cooum</button>
+</div>
+
+<script src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
